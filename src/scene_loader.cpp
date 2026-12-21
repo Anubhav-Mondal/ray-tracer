@@ -418,16 +418,10 @@ scene_config load_scene(const std::string& path,
                 auto obj = parse_object(*ot, mat_map_frame, overrides);
                 world.add(obj);
 
-                bool is_light = (*ot)["is_light"].value_or(false);
-                if (is_light) {
+                if ((*ot)["is_light"].value_or(false)) {
                     std::string type = (*ot)["type"].value_or<std::string>("");
-                    auto empty_mat   = shared_ptr<material>();
-                    if (type == "quad") {
-                        point3 origin = parse_vec3((*ot)["origin"]);
-                        vec3   u      = parse_vec3((*ot)["u"]);
-                        vec3   v      = parse_vec3((*ot)["v"]);
-                        lights.add(make_shared<quad>(origin, u, v, empty_mat));
-                    }
+                    if (type == "quad" || type == "sphere")
+                        lights.add(obj);
                 }
             }
         }
