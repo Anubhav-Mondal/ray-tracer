@@ -1,5 +1,4 @@
-#ifndef HITTABLE_H
-#define HITTABLE_H
+#pragma once
 
 #include "rendering/raytracing.h"
 #include "geometry/aabb.h"
@@ -56,6 +55,15 @@ class translate : public hittable {
 
         return true;
     }
+
+    double pdf_value(const point3& origin, const vec3& direction) const override {
+        return object->pdf_value(origin-offset, direction);
+    }
+
+    vec3 random(const point3& origin) const override {
+        return object->random(origin-offset);
+    }
+
     aabb bounding_box() const override { return bbox; }
 
 
@@ -140,6 +148,14 @@ class rotate_y : public hittable {
         return true;
     }
 
+    double pdf_value(const point3& origin, const vec3& direction) const override {
+        return object->pdf_value(to_object(origin), to_object(direction));
+    }
+
+    vec3 random(const point3& origin) const override {
+        return to_world(object->random(to_object(origin)));
+    }
+
     aabb bounding_box() const override { return bbox; }
 
   private:
@@ -147,6 +163,16 @@ class rotate_y : public hittable {
     double sin_theta;
     double cos_theta;
     aabb bbox;
+
+    vec3 to_object(const vec3& v) const {
+        return vec3(cos_theta*v.x() - sin_theta*v.z(), v.y(),
+                    sin_theta*v.x() + cos_theta*v.z());
+    }
+
+    vec3 to_world(const vec3& v) const {
+        return vec3(cos_theta*v.x() + sin_theta*v.z(), v.y(),
+                    -sin_theta*v.x() + cos_theta*v.z());
+    }
 };
 
 class scale : public hittable {
@@ -195,6 +221,18 @@ class scale : public hittable {
         return true;
     }
 
+    double pdf_value(const point3& origin, const vec3& direction) const override {
+        vec3 d = unit_vector(direction) * inv_scale;
+        double len = d.length();
+        double jacobian = std::fabs(inv_scale.x() * inv_scale.y() * inv_scale.z())
+                          / (len * len * len);
+        return object->pdf_value(origin * inv_scale, d) * jacobian;
+    }
+
+    vec3 random(const point3& origin) const override {
+        return object->random(origin * inv_scale) * scale_factor;
+    }
+
     aabb bounding_box() const override { return bbox; }
 
   private:
@@ -203,5 +241,3 @@ class scale : public hittable {
     vec3 inv_scale;
     aabb bbox;
 };
-
-#endif
