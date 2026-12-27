@@ -259,15 +259,15 @@ static shared_ptr<hittable> apply_transforms(
         return (it != overrides.end()) ? it->second : toml_val;
     };
 
-    if (auto s = t["scale"].value<double>()) {
-        double sv = get("scale", *s);
-        obj = make_shared<scale>(obj, sv);
+    if (t["scale"]) {
+        vec3 s = t["scale"].is_array() ? parse_vec3(t["scale"], vec3(1,1,1))
+            : vec3(1,1,1) * t["scale"].value_or(1.0);
+        if (overrides.count(name + ".scale")) s = vec3(1,1,1) * get("scale", 1.0);
+        obj = make_shared<scale>(obj, s);
     }
-
-    if (auto ry = t["rotate_y"].value<double>()) {
-        double rv = get("rotate_y", *ry);
-        obj = make_shared<rotate_y>(obj, rv);
-    }
+    vec3 rot = parse_vec3(t["rotate"]);
+    rot.e[1] = get("rotate_y", t["rotate_y"].value_or(rot.y()));
+    if (rot.length_squared() > 0) obj = make_shared<rotate_xyz>(obj, rot);
 
     if (t["translate"].is_array()) {
         vec3 base = parse_vec3(t["translate"]);

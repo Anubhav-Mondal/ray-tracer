@@ -241,3 +241,44 @@ class scale : public hittable {
     vec3 inv_scale;
     aabb bbox;
 };
+
+class rotate_xyz : public hittable {
+  public:
+    rotate_xyz(shared_ptr<hittable> object, const vec3& deg) : object(object) {
+        auto turn = [&](vec3 v) {    // X, then Y, then Z
+            double a = degrees_to_radians(deg.x()), b = degrees_to_radians(deg.y()),
+                   c = degrees_to_radians(deg.z());
+            v = vec3(v.x(), cos(a)*v.y() - sin(a)*v.z(), sin(a)*v.y() + cos(a)*v.z());
+            v = vec3(cos(b)*v.x() + sin(b)*v.z(), v.y(), -sin(b)*v.x() + cos(b)*v.z());
+            return vec3(cos(c)*v.x() - sin(c)*v.y(), sin(c)*v.x() + cos(c)*v.y(), v.z());
+        };
+        ax = turn(vec3(1,0,0)); ay = turn(vec3(0,1,0)); az = turn(vec3(0,0,1));
+
+        aabb b = object->bounding_box();
+        point3 lo(infinity, infinity, infinity), hi(-infinity, -infinity, -infinity);
+        for (int i = 0; i < 8; i++) {
+            vec3 p = world(vec3(i & 1 ? b.x.max : b.x.min, i & 2 ? b.y.max : b.y.min,
+                                i & 4 ? b.z.max : b.z.min));
+            for (int k = 0; k < 3; k++) { lo[k] = std::fmin(lo[k], p[k]); hi[k] = std::fmax(hi[k], p[k]); }
+        }
+        bbox = aabb(lo, hi);
+    }
+    bool hit(const ray& r, interval ray_t, hit_record& rec) const override {
+        ray local_r(local(r.origin()), local(r.direction()), r.time());
+        if (!object->hit(local_r, ray_t, rec)) return false;
+        rec.p = world(rec.p);
+        rec.normal = world(rec.normal);
+        return true;
+    }
+    double pdf_value(const point3& o, const vec3& d) const override {
+        return object->pdf_value(local(o), local(d));
+    }
+    vec3 random(const point3& o) const override { return world(object->random(local(o))); }
+    aabb bounding_box() const override { return bbox; }
+  private:
+    vec3 world(const vec3& v) const { return ax*v.x() + ay*v.y() + az*v.z(); }
+    vec3 local(const vec3& v) const { return vec3(dot(v,ax), dot(v,ay), dot(v,az)); }
+    shared_ptr<hittable> object;
+    vec3 ax, ay, az;
+    aabb bbox;
+};
